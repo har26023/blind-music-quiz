@@ -79,7 +79,7 @@
     screenQuiz: document.getElementById("screen-quiz"),
     screenSummary: document.getElementById("screen-summary"),
 
-    categorySelect: document.getElementById("category-select"),
+    categoryGroup: document.querySelector(".category-group"),
     heroEyebrow: document.getElementById("hero-eyebrow"),
     lzAlbumsSection: document.getElementById("lz-albums-section"),
     rock90sSection: document.getElementById("rock90s-section"),
@@ -238,11 +238,162 @@
     return `${m}:${rem.toString().padStart(2, "0")}`;
   }
 
+  const GENRE_CONFIG = {
+    grunge_hardrock: {
+      label: "Grunge, Post-Grunge & 2000s Hard Rock",
+      artists: new Set([
+        "3 doors down", "alice in chains", "audioslave", "breaking benjamin", "bush",
+        "candlebox", "chris cornell", "collective soul", "creed", "daughtry",
+        "days of the new", "dishwalla", "finger eleven", "foo fighters", "fuel",
+        "hinder", "hoobastank", "live", "mad season", "mother love bone",
+        "nickelback", "nirvana", "oleander", "pearl jam", "puddle of mudd",
+        "seether", "seven mary three", "shinedown", "skillet", "soundgarden",
+        "staind", "stone sour", "stone temple pilots", "switchfoot",
+        "temple of the dog", "theory of a deadman", "three days grace", "toadies",
+        "tonic", "trapt", "velvet revolver",
+      ]),
+    },
+    alt_funk_reggae: {
+      label: "Alt-Rock / Funk Rock / Reggae-Rock",
+      artists: new Set([
+        "311", "afi", "basement", "beck", "billy talent", "cake", "coldplay",
+        "daniel powter", "eve 6", "everclear", "everlast", "extreme", "faith no more",
+        "gin blossoms", "hootie & the blowfish", "incubus", "inspiral carpets",
+        "jane's addiction", "jellyfish", "jesus jones", "jimmy eat world",
+        "lenny kravitz", "lifehouse", "living colour", "matchbox twenty", "muse",
+        "queens of the stone age", "r.e.m.", "radiohead", "red hot chili peppers",
+        "santana", "snow patrol", "social distortion", "sublime", "sugar ray",
+        "superheaven", "the all-american rejects", "the cardigans", "the cranberries",
+        "the goo goo dolls", "the smashing pumpkins", "the temper trap",
+        "the wallflowers", "them crooked vultures", "third eye blind",
+        "toad the wet sprocket", "train", "war", "weezer",
+      ]),
+    },
+    numetal_altmetal: {
+      label: "Nu-Metal / Alt-Metal",
+      artists: new Set([
+        "a perfect circle", "chevelle", "danzig", "deftones", "demon hunter",
+        "disturbed", "drowning pool", "evanescence", "filter", "godsmack",
+        "korn", "limp bizkit", "linkin park", "nine inch nails", "p.o.d.",
+        "papa roach", "rob zombie", "saliva", "sevendust", "system of a down", "tool",
+      ]),
+    },
+    newwave_synth: {
+      label: "New Wave / Synth-Pop",
+      artists: new Set([
+        "a flock of seagulls", "alphaville", "berlin", "cause & effect",
+        "crowded house", "depeche mode", "duran duran", "eurythmics",
+        "frankie goes to hollywood", "howard jones", "information society", "inxs",
+        "johnny hates jazz", "men without hats", "missing persons", "modern english",
+        "mr. mister", "naked eyes", "pet shop boys", "simple minds", "soft cell",
+        "spandau ballet", "talk talk", "tears for fears", "the cure", "the fixx",
+        "the human league", "the police", "the smiths", "thompson twins", "u2",
+        "when in rome",
+      ]),
+    },
+    pop80s_dance_rb: {
+      label: "80s Pop / Dance-Pop / R&B / Funk",
+      artists: new Set([
+        "billy idol", "billy joel", "billy ocean", "bobby caldwell", "bonnie tyler",
+        "cameo", "chic", "chris de burgh", "daryl hall & john oates", "david bowie",
+        "dead or alive", "deniece williams", "dexys midnight runners", "earth",
+        "elton john", "fine young cannibals", "george michael", "glenn frey",
+        "haddaway", "huey lewis & the news", "irene cara", "james ingram",
+        "kool & the gang", "level 42", "lionel richie", "lipps inc.", "madonna",
+        "matthew wilder", "men at work", "michael jackson", "michael sembello",
+        "mike + the mechanics", "peter gabriel", "phil collins", "philip bailey",
+        "prince", "rick astley", "rick james", "robert palmer", "steve winwood",
+        "tiffany", "tina turner", "tone-loc", "toto", "ub40", "village people",
+        "wham!", "whitney houston",
+      ]),
+    },
+    hair_glam: {
+      label: "Hair / Glam Metal",
+      artists: new Set([
+        "black 'n blue", "bon jovi", "def leppard", "dokken", "guns n' roses",
+        "kiss", "mötley crüe", "poison", "ratt", "skid row", "slaughter",
+        "twisted sister", "van halen", "whitesnake",
+      ]),
+    },
+    heavy_nwobhm_thrash: {
+      label: "Heavy Metal / NWOBHM / Thrash",
+      artists: new Set([
+        "black sabbath", "dio", "iron maiden", "judas priest", "krokus",
+        "metallica", "ozzy osbourne", "sabaton", "scorpions",
+      ]),
+    },
+    prog_metal_rock: {
+      label: "Prog Metal / Prog Rock",
+      artists: new Set([
+        "electric light orchestra", "genesis", "pink floyd", "queensrÿche",
+        "rush", "styx", "yes",
+      ]),
+    },
+    yacht_soft: {
+      label: "Yacht Rock / Soft Rock",
+      artists: new Set([
+        "10cc", "ace", "ambrosia", "america", "atlanta rhythm section",
+        "bill labounty", "chicago", "crosby", "don henley", "eagles", "firefall",
+        "fleetwood mac", "little river band", "michael mcdonald", "pages",
+        "player", "robbie dupree", "seals and crofts", "steely dan",
+        "the doobie brothers",
+      ]),
+    },
+  };
+
+  function dedupeTracks(list) {
+    const seen = new Set();
+    const out = [];
+    for (const t of list) {
+      const key = t.spotifyUri || t.id;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(t);
+    }
+    return out;
+  }
+
+  function lzWithArtist(filterFn = () => true) {
+    return LZ_TRACKS.filter(filterFn).map((t) => ({ ...t, artist: "Led Zeppelin" }));
+  }
+
+  function getAllPlaylistTracks() {
+    return dedupeTracks([
+      ...ROCK_70S_TRACKS,
+      ...ROCK_80S_TRACKS,
+      ...POP_80S_TRACKS,
+      ...ROCK_90S_TRACKS,
+    ]);
+  }
+
   function getCategoryTracks() {
     if (state.category === "rock70s") return ROCK_70S_TRACKS;
     if (state.category === "rock80s") return ROCK_80S_TRACKS;
     if (state.category === "rock90s") return ROCK_90S_TRACKS;
     if (state.category === "pop80s") return POP_80S_TRACKS;
+    if (state.category === "dec_70s") {
+      return dedupeTracks([
+        ...ROCK_70S_TRACKS,
+        ...lzWithArtist((t) => t.year >= 1970 && t.year <= 1979),
+      ]);
+    }
+    if (state.category === "dec_80s") {
+      return dedupeTracks([
+        ...ROCK_80S_TRACKS,
+        ...POP_80S_TRACKS,
+        ...lzWithArtist((t) => t.year >= 1980),
+      ]);
+    }
+    if (state.category === "dec_90s_00s") return ROCK_90S_TRACKS;
+    if (state.category === "all_tracks") {
+      return dedupeTracks([...getAllPlaylistTracks(), ...lzWithArtist()]);
+    }
+    if (GENRE_CONFIG[state.category]) {
+      const set = GENRE_CONFIG[state.category].artists;
+      return getAllPlaylistTracks().filter((t) =>
+        set.has((t.artist || "").split(",")[0].trim().toLowerCase())
+      );
+    }
     return LZ_TRACKS;
   }
 
@@ -281,18 +432,35 @@
     const isLz = state.category === "lz";
     el.lzAlbumsSection.hidden = !isLz;
     el.rock90sSection.hidden = isLz;
+    const count = getFilteredPool().length;
     if (state.category === "rock70s") {
-      el.heroEyebrow.textContent = `${getFilteredPool().length} Tracks • 70's`;
+      el.heroEyebrow.textContent = `${count} Tracks • 70's`;
       el.rock90sDesc.textContent = "70's classics and deep cuts from your Spotify playlist.";
     } else if (state.category === "rock80s") {
-      el.heroEyebrow.textContent = `${getFilteredPool().length} Tracks • 80's Rock`;
+      el.heroEyebrow.textContent = `${count} Tracks • 80's Rock`;
       el.rock90sDesc.textContent = "80's Rock classics and deep cuts from your Spotify playlist.";
     } else if (state.category === "rock90s") {
-      el.heroEyebrow.textContent = `${getFilteredPool().length} Tracks • 90s & 2000s Rock, Grunge & Alt-Rock`;
+      el.heroEyebrow.textContent = `${count} Tracks • 90s & 2000s Rock, Grunge & Alt-Rock`;
       el.rock90sDesc.textContent = "90s & 2000s Rock, Grunge, and Alternative Rock from your Spotify playlist.";
     } else if (state.category === "pop80s") {
-      el.heroEyebrow.textContent = `${getFilteredPool().length} Tracks • 80's Pop and New Wave`;
+      el.heroEyebrow.textContent = `${count} Tracks • 80's Pop and New Wave`;
       el.rock90sDesc.textContent = "80's Pop and New Wave classics from your Spotify playlist.";
+    } else if (state.category === "dec_70s") {
+      el.heroEyebrow.textContent = `${count} Tracks • 70s (All)`;
+      el.rock90sDesc.textContent = "All 70s tracks across your playlists and 1970s Led Zeppelin albums.";
+    } else if (state.category === "dec_80s") {
+      el.heroEyebrow.textContent = `${count} Tracks • 80s (All)`;
+      el.rock90sDesc.textContent = "All 80s Rock, 80s Pop & New Wave, and Coda (1982) combined.";
+    } else if (state.category === "dec_90s_00s") {
+      el.heroEyebrow.textContent = `${count} Tracks • 90s & 2000s (All)`;
+      el.rock90sDesc.textContent = "All 90s & 2000s Rock, Grunge, Alt-Rock, and Nu-Metal tracks.";
+    } else if (state.category === "all_tracks") {
+      el.heroEyebrow.textContent = `${count} Tracks • Everything (All Decades & Genres)`;
+      el.rock90sDesc.textContent = "Every single track across all playlists and Led Zeppelin albums.";
+    } else if (GENRE_CONFIG[state.category]) {
+      const label = GENRE_CONFIG[state.category].label;
+      el.heroEyebrow.textContent = `${count} Tracks • ${label}`;
+      el.rock90sDesc.textContent = `Filtered to ${label} artists across your playlists.`;
     } else {
       el.heroEyebrow.textContent = "81 Studio Tracks • 9 Albums (1969–1982)";
     }
@@ -1123,11 +1291,13 @@
   });
 
   // Setup UI listeners
-  el.categorySelect.addEventListener("click", (e) => {
-    const btn = e.target.closest(".seg-btn");
+  el.categoryGroup.addEventListener("click", (e) => {
+    const btn = e.target.closest(".seg-btn[data-cat]");
     if (!btn) return;
     state.category = btn.dataset.cat;
-    el.categorySelect.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+    el.categoryGroup.querySelectorAll(".seg-btn[data-cat]").forEach((b) =>
+      b.classList.toggle("active", b === btn)
+    );
     updatePoolInfo();
   });
 

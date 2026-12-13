@@ -141,8 +141,16 @@ body {
   margin-bottom: 22px;
 }
 
-#category-select {
+.cat-grid {
   flex-wrap: wrap;
+}
+
+.cat-grid .seg-btn {
+  flex: 0 1 auto;
+}
+
+.sub-cat-heading {
+  margin-top: 14px !important;
 }
 
 .setup-grid {

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=7" />
 </head>
 <body>
   <div class="bg-grain"></div>
@@ -49,13 +49,34 @@
       </div>
 
       <section class="setup-group category-group">
-        <h3>Category</h3>
-        <div class="segmented" id="category-select">
+        <h3>Playlists &amp; Artist</h3>
+        <div class="segmented cat-grid" id="category-select">
           <button type="button" class="seg-btn active" data-cat="lz">Led Zeppelin (I – Coda)</button>
           <button type="button" class="seg-btn" data-cat="rock70s">70's</button>
           <button type="button" class="seg-btn" data-cat="rock80s">80's Rock</button>
-          <button type="button" class="seg-btn" data-cat="rock90s">90s and 2000s Rock</button>
-          <button type="button" class="seg-btn" data-cat="pop80s">80's Pop and New Wave</button>
+          <button type="button" class="seg-btn" data-cat="pop80s">80's Pop &amp; New Wave</button>
+          <button type="button" class="seg-btn" data-cat="rock90s">90s &amp; 2000s Rock</button>
+        </div>
+
+        <h3 class="sub-cat-heading">Genres</h3>
+        <div class="segmented cat-grid" id="genre-select">
+          <button type="button" class="seg-btn" data-cat="grunge_hardrock">Grunge / Post-Grunge / 2000s Hard Rock</button>
+          <button type="button" class="seg-btn" data-cat="alt_funk_reggae">Alt-Rock / Funk / Reggae-Rock</button>
+          <button type="button" class="seg-btn" data-cat="numetal_altmetal">Nu-Metal / Alt-Metal</button>
+          <button type="button" class="seg-btn" data-cat="newwave_synth">New Wave / Synth-Pop</button>
+          <button type="button" class="seg-btn" data-cat="pop80s_dance_rb">80s Pop / Dance-Pop / R&amp;B / Funk</button>
+          <button type="button" class="seg-btn" data-cat="hair_glam">Hair / Glam Metal</button>
+          <button type="button" class="seg-btn" data-cat="heavy_nwobhm_thrash">Heavy Metal / NWOBHM / Thrash</button>
+          <button type="button" class="seg-btn" data-cat="prog_metal_rock">Prog Metal / Prog Rock</button>
+          <button type="button" class="seg-btn" data-cat="yacht_soft">Yacht Rock / Soft Rock</button>
+        </div>
+
+        <h3 class="sub-cat-heading">Decades</h3>
+        <div class="segmented cat-grid" id="decade-select">
+          <button type="button" class="seg-btn" data-cat="dec_70s">70s (All)</button>
+          <button type="button" class="seg-btn" data-cat="dec_80s">80s (All)</button>
+          <button type="button" class="seg-btn" data-cat="dec_90s_00s">90s &amp; 2000s (All)</button>
+          <button type="button" class="seg-btn" data-cat="all_tracks">Everything (All Tracks)</button>
         </div>
       </section>
 
@@ -292,6 +313,6 @@
   <script src="tracks_80s_pop.js?v=1"></script>
   <script src="tracks_80s_rock.js?v=1"></script>
   <script src="tracks_70s.js?v=1"></script>
-  <script src="app.js?v=17"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>
