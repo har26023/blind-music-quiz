@@ -141,6 +141,10 @@ body {
   margin-bottom: 22px;
 }
 
+#category-select {
+  flex-wrap: wrap;
+}
+
 .setup-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
