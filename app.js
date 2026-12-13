@@ -1,6 +1,7 @@
 (() => {
   const LZ_TRACKS = window.LZ_TRACKS || [];
   const POP_80S_TRACKS = window.POP_80S_TRACKS || [];
+  const ROCK_80S_TRACKS = window.ROCK_80S_TRACKS || [];
   const isExcludedArtist = (artist) => (artist || "").toLowerCase().includes("tom petty");
   let ROCK_90S_TRACKS = (() => {
     try {
@@ -237,6 +238,7 @@
   }
 
   function getCategoryTracks() {
+    if (state.category === "rock80s") return ROCK_80S_TRACKS;
     if (state.category === "rock90s") return ROCK_90S_TRACKS;
     if (state.category === "pop80s") return POP_80S_TRACKS;
     return LZ_TRACKS;
@@ -277,7 +279,10 @@
     const isLz = state.category === "lz";
     el.lzAlbumsSection.hidden = !isLz;
     el.rock90sSection.hidden = isLz;
-    if (state.category === "rock90s") {
+    if (state.category === "rock80s") {
+      el.heroEyebrow.textContent = `${getFilteredPool().length} Tracks • 80's Rock`;
+      el.rock90sDesc.textContent = "80's Rock classics and deep cuts from your Spotify playlist.";
+    } else if (state.category === "rock90s") {
       el.heroEyebrow.textContent = `${getFilteredPool().length} Tracks • 90s & 2000s Rock, Grunge & Alt-Rock`;
       el.rock90sDesc.textContent = "90s & 2000s Rock, Grunge, and Alternative Rock from your Spotify playlist.";
     } else if (state.category === "pop80s") {
