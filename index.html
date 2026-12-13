@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blind Music Quiz</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=5" />
+</head>
+<body>
+  <div class="bg-grain"></div>
+
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-badge">BLIND QUIZ</span>
+        <h1>Blind Music Quiz</h1>
+      </div>
+      <div class="stats-pill" id="stats-pill" hidden>
+        <div class="stat">
+          <span class="stat-label">Round</span>
+          <span class="stat-value" id="stat-round">1 / 10</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Score</span>
+          <span class="stat-value" id="stat-score">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Streak</span>
+          <span class="stat-value" id="stat-streak">0</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- SETUP SCREEN -->
+    <main id="screen-setup" class="card setup-card">
+      <div class="hero-copy">
+        <p class="eyebrow" id="hero-eyebrow">81 Studio Tracks • 9 Albums (1969–1982)</p>
+        <h2>Name the song before the needle lifts.</h2>
+        <p class="subtitle" id="hero-subtitle">
+          No titles, no album art, no hints—just the music. Pick a category below to begin.
+        </p>
+      </div>
+
+      <section class="setup-group category-group">
+        <h3>Category</h3>
+        <div class="segmented" id="category-select">
+          <button type="button" class="seg-btn active" data-cat="lz">Led Zeppelin (I – Coda)</button>
+          <button type="button" class="seg-btn" data-cat="rock90s">90s and 2000s Rock</button>
+        </div>
+      </section>
+
+      <div class="setup-grid">
+        <section class="setup-group">
+          <h3>Audio Source / Difficulty</h3>
+          <div class="segmented" id="source-select">
+            <button type="button" class="seg-btn active" data-source="itunes">Hard Mode (iTunes Clips)</button>
+            <button type="button" class="seg-btn" data-source="spotify">Intro Mode (Spotify Premium)</button>
+          </div>
+          <div class="spotify-box" id="spotify-box" hidden>
+            <div class="spotify-status-row">
+              <span class="spotify-dot" id="spotify-dot"></span>
+              <span id="spotify-status-text">Not connected to Spotify</span>
+            </div>
+            <div class="spotify-connect-row" id="spotify-connect-row">
+              <input
+                type="text"
+                id="spotify-client-id"
+                placeholder="Paste Spotify App Client ID..."
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <button type="button" class="secondary-btn" id="btn-spotify-connect">Connect</button>
+            </div>
+            <div class="spotify-connected-row" id="spotify-connected-row" hidden>
+              <button type="button" class="text-btn danger" id="btn-spotify-disconnect">Disconnect Spotify</button>
+            </div>
+            <details class="spotify-help">
+              <summary>How to get a free Spotify Client ID (2 min)</summary>
+              <ol>
+                <li>Open <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify Developer Dashboard</a> and click <strong>Create app</strong>.</li>
+                <li>Add Redirect URI: <code id="spotify-redirect-uri">http://127.0.0.1:8765/</code> (and open the quiz at that exact URL).</li>
+                <li>Check <strong>Web Playback SDK</strong>, save, and copy your <strong>Client ID</strong> here.</li>
+              </ol>
+            </details>
+          </div>
+        </section>
+
+        <section class="setup-group">
+          <h3>Guess Mode</h3>
+          <div class="segmented" id="mode-select">
+            <button type="button" class="seg-btn active" data-mode="mc">Multiple Choice (4)</button>
+            <button type="button" class="seg-btn" data-mode="type">Type to Guess</button>
+          </div>
+          <label class="checkbox-row" id="fuzzy-wrap" hidden>
+            <input type="checkbox" id="opt-fuzzy" checked />
+            <span>Autocorrect close spelling when submitted</span>
+          </label>
+          <label class="checkbox-row" id="autocomplete-wrap" hidden>
+            <input type="checkbox" id="opt-autocomplete" />
+            <span>Show title suggestions while typing</span>
+          </label>
+        </section>
+
+        <section class="setup-group">
+          <h3>Setlist Length</h3>
+          <div class="segmented" id="length-select">
+            <button type="button" class="seg-btn active" data-len="10">10 Songs</button>
+            <button type="button" class="seg-btn" data-len="20">20 Songs</button>
+            <button type="button" class="seg-btn" data-len="all">All Tracks</button>
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="opt-random-start" />
+            <span>Randomize start offset within clip</span>
+          </label>
+        </section>
+      </div>
+
+      <section class="setup-group" id="lz-albums-section">
+        <div class="group-header">
+          <h3>Albums Included</h3>
+          <div class="quick-links">
+            <button type="button" class="text-btn" id="btn-select-all">Select All</button>
+            <button type="button" class="text-btn" id="btn-clear-all">Clear</button>
+          </div>
+        </div>
+        <div class="album-chips" id="album-chips"></div>
+      </section>
+
+      <section class="setup-group" id="rock90s-section" hidden>
+        <h3>Playlist Scope</h3>
+        <p class="type-hint" id="rock90s-desc">
+          90s &amp; 2000s Rock, Grunge, and Alternative Rock from your Spotify playlist.
+        </p>
+      </section>
+
+      <div class="start-row">
+        <p class="pool-info" id="pool-info">81 tracks selected</p>
+        <button type="button" class="primary-btn" id="btn-start">Drop the Needle</button>
+      </div>
+    </main>
+
+    <!-- QUIZ SCREEN -->
+    <main id="screen-quiz" class="card quiz-card" hidden>
+      <div class="player-panel">
+        <div class="turntable">
+          <div class="vinyl" id="vinyl-disc">
+            <div class="vinyl-grooves"></div>
+            <div class="vinyl-label">
+              <span id="vinyl-question-mark">?</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="player-controls">
+          <div class="audio-status" id="audio-status">Press Play to hear the mystery track</div>
+          <div class="progress-wrap">
+            <span class="time-label" id="time-current">0:00</span>
+            <div class="progress-bar" id="progress-bar">
+              <div class="progress-fill" id="progress-fill"></div>
+            </div>
+            <span class="time-label" id="time-total">0:30</span>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" class="play-btn" id="btn-play">
+              <span id="play-icon">▶</span> <span id="play-label">Play Clip</span>
+            </button>
+            <button type="button" class="secondary-btn" id="btn-replay">↺ Replay</button>
+            <div class="volume-wrap">
+              <span class="vol-icon">🔊</span>
+              <input type="range" id="volume-slider" min="0" max="1" step="0.05" value="0.85" aria-label="Volume" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MULTIPLE CHOICE AREA -->
+      <section class="answer-area" id="mc-area">
+        <div class="mc-grid" id="mc-grid"></div>
+      </section>
+
+      <!-- TYPE TO GUESS AREA -->
+      <section class="answer-area" id="type-area" hidden>
+        <form id="type-form" class="type-form" autocomplete="off">
+          <div class="input-wrap">
+            <input
+              type="text"
+              id="guess-input"
+              placeholder="Type the song title to score points..."
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
+            />
+            <ul class="suggestions" id="suggestions" hidden></ul>
+          </div>
+          <button type="submit" class="primary-btn">Submit Guess</button>
+        </form>
+        <p class="type-hint" id="type-hint">Must submit a typed response to earn points. Close spellings are autocorrected on submit.</p>
+
+        <div class="artist-browser" id="artist-browser" hidden>
+          <div class="artist-browser-header">
+            <label for="artist-search-input">Know the artist? Look up their songs:</label>
+            <input
+              type="text"
+              id="artist-search-input"
+              placeholder="Type an artist name (e.g. Nirvana, Pearl Jam)..."
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+          <div class="artist-songs-list" id="artist-songs-list" hidden></div>
+        </div>
+      </section>
+
+      <!-- REVEAL BANNER (shown after guess/skip) -->
+      <section class="reveal-panel" id="reveal-panel" hidden>
+        <div class="reveal-badge" id="reveal-badge">CORRECT</div>
+        <div class="reveal-body">
+          <img id="reveal-art" class="reveal-art" alt="Album cover" />
+          <div class="reveal-meta">
+            <h3 id="reveal-title">Song Title</h3>
+            <p id="reveal-album">Album Name (Year) • Track #</p>
+          </div>
+        </div>
+        <button type="button" class="primary-btn" id="btn-next">Next Track →</button>
+      </section>
+
+      <div class="quiz-footer">
+        <button type="button" class="text-btn" id="btn-skip">Give Up / Reveal Song</button>
+        <button type="button" class="text-btn danger" id="btn-quit">End Quiz</button>
+      </div>
+    </main>
+
+    <!-- SUMMARY SCREEN -->
+    <main id="screen-summary" class="card summary-card" hidden>
+      <p class="eyebrow">Session Complete</p>
+      <h2 id="summary-headline">You scored 8 / 10</h2>
+      <div class="summary-stats">
+        <div class="sum-box">
+          <span class="sum-num" id="sum-accuracy">80%</span>
+          <span class="sum-lbl">Accuracy</span>
+        </div>
+        <div class="sum-box">
+          <span class="sum-num" id="sum-best-streak">5</span>
+          <span class="sum-lbl">Best Streak</span>
+        </div>
+        <div class="sum-box">
+          <span class="sum-num" id="sum-total">10</span>
+          <span class="sum-lbl">Tracks Played</span>
+        </div>
+      </div>
+
+      <section class="summary-section">
+        <h3>Track Breakdown</h3>
+        <div class="results-list" id="results-list"></div>
+      </section>
+
+      <div class="summary-actions">
+        <button type="button" class="primary-btn" id="btn-play-again">Play Again</button>
+        <button type="button" class="secondary-btn" id="btn-back-setup">Change Settings</button>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://sdk.scdn.co/spotify-player.js"></script>
+  <script src="tracks.js"></script>
+  <script src="tracks_90s_2000s.js?v=4"></script>
+  <script src="app.js?v=12"></script>
+</body>
+</html>
