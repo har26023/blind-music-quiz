@@ -734,6 +734,48 @@
     }
   }
 
+  async function findPlayableSpotifyUri(track, excludeUri) {
+    const token = await getValidSpotifyToken();
+    if (!token) return null;
+    const cleanTitle = track.title.replace(/\s*[-–]\s*.*$/, "").replace(/\s*\([^)]*\)/g, "").trim();
+    const primaryArtist = (track.artist || "Led Zeppelin").split(",")[0].trim();
+    const queries = [
+      `track:"${cleanTitle}" artist:"${primaryArtist}"`,
+      `track:"${cleanTitle}"`,
+    ];
+    for (const q of queries) {
+      const url = `https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=track&market=from_token&limit=5`;
+      const resp = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      if (!resp.ok) continue;
+      const data = await resp.json();
+      const items = data.tracks?.items || [];
+      const match = items.find((item) => item.uri && item.uri !== excludeUri && item.is_playable !== false);
+      if (match) return match.uri;
+    }
+    return null;
+  }
+
+  async function fallbackToItunesAudio(track, autoPlay) {
+    if (!track.previewUrl) {
+      await refreshPreviewUrl(track);
+    }
+    if (!track.previewUrl) {
+      el.audioStatus.textContent = "Track unavailable on Spotify or iTunes — click Skip.";
+      return;
+    }
+    state.audio.src = track.previewUrl;
+    state.audio.volume = Number(el.volumeSlider.value);
+    if (autoPlay) {
+      try {
+        await state.audio.play();
+        startRoundTimer();
+        el.audioStatus.textContent = "Spotify track unavailable — playing iTunes preview instead!";
+      } catch {
+        el.audioStatus.textContent = "Press Play to hear the fallback clip";
+      }
+    }
+  }
+
   async function resolveSpotifyUri(track) {
     if (track.spotifyUri) return track.spotifyUri;
     if (state.spotify.uriCache[track.id]) return state.spotify.uriCache[track.id];
@@ -956,17 +998,24 @@
       const startSec = state.randomStart ? Math.floor(secureRandFloat() * 45) + 10 : 0;
       state.clipStartSec = startSec;
       const startMs = startSec * 1000;
-      const resp = await fetch(
-        `https://api.spotify.com/v1/me/player/play?device_id=${state.spotify.deviceId}`,
-        {
+      const playOnSpotify = async (targetUri) =>
+        fetch(`https://api.spotify.com/v1/me/player/play?device_id=${state.spotify.deviceId}`, {
           method: "PUT",
           headers: {
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ uris: [uri], position_ms: startMs }),
+          body: JSON.stringify({ uris: [targetUri], position_ms: startMs }),
+        });
+
+      let resp = await playOnSpotify(uri);
+      if (!resp.ok) {
+        const altUri = await findPlayableSpotifyUri(track, uri);
+        if (altUri) {
+          track.spotifyUri = altUri;
+          resp = await playOnSpotify(altUri);
         }
-      );
+      }
       if (resp.ok) {
         if (!autoPlay) state.spotify.player.pause().catch(() => {});
         startSpotifyProgressPoller();
@@ -977,7 +1026,7 @@
             ? "Playing mystery track from random offset!"
             : "Playing intro from 0:00 — listen closely!";
       } else {
-        el.audioStatus.textContent = "Spotify playback error — make sure Premium is active.";
+        await fallbackToItunesAudio(track, autoPlay);
       }
       return;
     }
