@@ -29,10 +29,15 @@
 
   // State
   const state = {
-    category: "lz", // "lz" | "rock90s"
+    category: "lz", // "lz" | "rock90s" | "pop80s"
     source: "itunes", // "itunes" | "spotify"
     mode: "mc", // "mc" | "type"
     length: "10", // "10" | "20" | "all"
+    timerSeconds: 0, // 0 | 15 | 30
+    clipLimitSeconds: 0, // 0 (full) | 1 (1-second clip)
+    clipStartSec: 0,
+    timerRemaining: 0,
+    timerInterval: null,
     randomStart: false,
     autocomplete: false,
     fuzzyMatch: true,
@@ -65,6 +70,8 @@
     statRound: document.getElementById("stat-round"),
     statScore: document.getElementById("stat-score"),
     statStreak: document.getElementById("stat-streak"),
+    statTimerWrap: document.getElementById("stat-timer-wrap"),
+    statTimer: document.getElementById("stat-timer"),
 
     screenSetup: document.getElementById("screen-setup"),
     screenQuiz: document.getElementById("screen-quiz"),
@@ -89,6 +96,8 @@
 
     modeSelect: document.getElementById("mode-select"),
     lengthSelect: document.getElementById("length-select"),
+    timerSelect: document.getElementById("timer-select"),
+    clipSelect: document.getElementById("clip-select"),
     fuzzyWrap: document.getElementById("fuzzy-wrap"),
     optFuzzy: document.getElementById("opt-fuzzy"),
     autocompleteWrap: document.getElementById("autocomplete-wrap"),
@@ -579,16 +588,27 @@
 
   function startSpotifyProgressPoller() {
     stopSpotifyProgressPoller();
+    const intervalMs = state.clipLimitSeconds > 0 ? 100 : 300;
     state.spotify.pollTimer = setInterval(async () => {
       if (!state.spotify.player || state.source !== "spotify") return;
       const ps = await state.spotify.player.getCurrentState();
       if (!ps) return;
       const dur = (ps.duration || 30000) / 1000;
       const cur = (ps.position || 0) / 1000;
+      if (
+        state.clipLimitSeconds > 0 &&
+        !ps.paused &&
+        cur >= state.clipStartSec + state.clipLimitSeconds
+      ) {
+        await state.spotify.player.pause().catch(() => {});
+        await state.spotify.player.seek(state.clipStartSec * 1000).catch(() => {});
+        el.audioStatus.textContent = "1-second snippet played — name that tune!";
+        return;
+      }
       el.timeTotal.textContent = formatTime(dur);
       el.timeCurrent.textContent = formatTime(cur);
       el.progressFill.style.width = `${Math.min(100, (cur / dur) * 100)}%`;
-    }, 300);
+    }, intervalMs);
   }
 
   function stopSpotifyProgressPoller() {
@@ -634,6 +654,45 @@
     return track.previewUrl;
   }
 
+  function stopRoundTimer() {
+    if (state.timerInterval) {
+      clearInterval(state.timerInterval);
+      state.timerInterval = null;
+    }
+  }
+
+  function updateTimerDisplay() {
+    if (!state.timerSeconds) {
+      el.statTimerWrap.hidden = true;
+      return;
+    }
+    el.statTimerWrap.hidden = false;
+    el.statTimer.textContent = `${state.timerRemaining}s`;
+    el.statTimer.classList.toggle("urgent", state.timerRemaining <= 5);
+  }
+
+  function startRoundTimer() {
+    stopRoundTimer();
+    if (!state.timerSeconds) {
+      el.statTimerWrap.hidden = true;
+      return;
+    }
+    state.timerRemaining = state.timerSeconds;
+    updateTimerDisplay();
+    state.timerInterval = setInterval(() => {
+      if (state.answered) {
+        stopRoundTimer();
+        return;
+      }
+      state.timerRemaining -= 1;
+      updateTimerDisplay();
+      if (state.timerRemaining <= 0) {
+        stopRoundTimer();
+        handleTimeout();
+      }
+    }, 1000);
+  }
+
   function stopAudio() {
     state.audio.pause();
     state.audio.currentTime = 0;
@@ -652,7 +711,9 @@
     const track = state.deck[state.index];
     state.answered = false;
     state.hasAppliedRandomOffset = false;
+    state.clipStartSec = 0;
 
+    stopRoundTimer();
     stopAudio();
     el.revealPanel.hidden = true;
     el.btnSkip.hidden = false;
@@ -661,6 +722,12 @@
     el.statRound.textContent = `${state.index + 1} / ${state.deck.length}`;
     el.statScore.textContent = String(state.score);
     el.statStreak.textContent = String(state.streak);
+    if (state.timerSeconds) {
+      state.timerRemaining = state.timerSeconds;
+      updateTimerDisplay();
+    } else {
+      el.statTimerWrap.hidden = true;
+    }
 
     if (state.mode === "mc") {
       el.mcArea.hidden = false;
@@ -695,7 +762,9 @@
         el.audioStatus.textContent = "Could not load track on Spotify.";
         return;
       }
-      const startMs = state.randomStart ? (Math.floor(secureRandFloat() * 45) + 10) * 1000 : 0;
+      const startSec = state.randomStart ? Math.floor(secureRandFloat() * 45) + 10 : 0;
+      state.clipStartSec = startSec;
+      const startMs = startSec * 1000;
       const resp = await fetch(
         `https://api.spotify.com/v1/me/player/play?device_id=${state.spotify.deviceId}`,
         {
@@ -710,9 +779,12 @@
       if (resp.ok) {
         if (!autoPlay) state.spotify.player.pause().catch(() => {});
         startSpotifyProgressPoller();
-        el.audioStatus.textContent = state.randomStart
-          ? "Playing mystery track from random offset!"
-          : "Playing intro from 0:00 — listen closely!";
+        startRoundTimer();
+        el.audioStatus.textContent = state.clipLimitSeconds === 1
+          ? "Playing 1-second snippet — listen closely!"
+          : state.randomStart
+            ? "Playing mystery track from random offset!"
+            : "Playing intro from 0:00 — listen closely!";
       } else {
         el.audioStatus.textContent = "Spotify playback error — make sure Premium is active.";
       }
@@ -728,7 +800,10 @@
     if (autoPlay) {
       try {
         await state.audio.play();
-        el.audioStatus.textContent = "Playing mystery track — listen closely!";
+        startRoundTimer();
+        el.audioStatus.textContent = state.clipLimitSeconds === 1
+          ? "Playing 1-second snippet — listen closely!"
+          : "Playing mystery track — listen closely!";
       } catch {
         el.audioStatus.textContent = "Press Play to hear the mystery track";
       }
@@ -784,6 +859,7 @@
   function handleGuess(guessedTitle, clickedBtn = null, guessedTrackId = null) {
     if (state.answered) return;
     state.answered = true;
+    stopRoundTimer();
 
     const track = state.deck[state.index];
     let isCorrect = false;
@@ -831,16 +907,17 @@
     showReveal(track, isCorrect ? "correct" : "wrong", autocorrected ? guessedTitle : null);
   }
 
-  function handleSkip() {
+  function handleSkip(isTimeout = false) {
     if (state.answered) return;
     state.answered = true;
+    stopRoundTimer();
     state.streak = 0;
 
     const track = state.deck[state.index];
     state.results.push({
       track,
       correct: false,
-      userGuess: "(Skipped)",
+      userGuess: isTimeout ? "(Time's Up)" : "(Skipped)",
     });
 
     if (state.mode === "mc") {
@@ -855,7 +932,11 @@
       el.artistSongsList.hidden = true;
     }
 
-    showReveal(track, "skipped");
+    showReveal(track, isTimeout ? "timeout" : "skipped");
+  }
+
+  function handleTimeout() {
+    handleSkip(true);
   }
 
   async function ensureRevealArtwork(track) {
@@ -881,9 +962,11 @@
     el.statStreak.textContent = String(state.streak);
     el.btnSkip.hidden = true;
 
-    el.revealBadge.className = "reveal-badge" + (status === "correct" ? "" : ` ${status}`);
+    el.revealBadge.className = "reveal-badge" + (status === "correct" ? "" : ` ${status === "timeout" ? "wrong" : status}`);
     if (status === "correct" && autocorrectedFrom) {
       el.revealBadge.textContent = "CORRECT (AUTOCORRECTED)";
+    } else if (status === "timeout") {
+      el.revealBadge.textContent = "TIME'S UP";
     } else {
       el.revealBadge.textContent =
         status === "correct" ? "CORRECT" : status === "skipped" ? "REVEALED" : "INCORRECT";
@@ -915,6 +998,7 @@
   }
 
   function showSummary() {
+    stopRoundTimer();
     stopAudio();
     showScreen("summary");
     const total = state.results.length || 1;
@@ -969,13 +1053,25 @@
     el.timeTotal.textContent = formatTime(state.audio.duration || 30);
     if (state.randomStart && !state.hasAppliedRandomOffset && state.audio.duration > 18) {
       state.hasAppliedRandomOffset = true;
-      state.audio.currentTime = Math.floor(secureRandFloat() * 14) + 2;
+      const offset = Math.floor(secureRandFloat() * 14) + 2;
+      state.clipStartSec = offset;
+      state.audio.currentTime = offset;
     }
   });
 
   state.audio.addEventListener("timeupdate", () => {
     const dur = state.audio.duration || 30;
     const cur = state.audio.currentTime || 0;
+    if (
+      state.clipLimitSeconds > 0 &&
+      !state.audio.paused &&
+      cur >= state.clipStartSec + state.clipLimitSeconds
+    ) {
+      state.audio.pause();
+      state.audio.currentTime = state.clipStartSec;
+      el.audioStatus.textContent = "1-second snippet played — name that tune!";
+      return;
+    }
     el.timeCurrent.textContent = formatTime(cur);
     el.progressFill.style.width = `${Math.min(100, (cur / dur) * 100)}%`;
   });
@@ -1035,6 +1131,20 @@
     el.lengthSelect.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
   });
 
+  el.timerSelect.addEventListener("click", (e) => {
+    const btn = e.target.closest(".seg-btn");
+    if (!btn) return;
+    state.timerSeconds = Number(btn.dataset.timer);
+    el.timerSelect.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+  });
+
+  el.clipSelect.addEventListener("click", (e) => {
+    const btn = e.target.closest(".seg-btn");
+    if (!btn) return;
+    state.clipLimitSeconds = Number(btn.dataset.clip);
+    el.clipSelect.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+  });
+
   el.optFuzzy.addEventListener("change", () => {
     state.fuzzyMatch = el.optFuzzy.checked;
   });
@@ -1063,13 +1173,25 @@
 
   // Quiz UI listeners
   el.btnPlay.addEventListener("click", async () => {
+    if (state.timerSeconds && !state.timerInterval && !state.answered) {
+      startRoundTimer();
+    }
     if (state.source === "spotify") {
       if (state.spotify.player) {
+        if (state.clipLimitSeconds > 0) {
+          const ps = await state.spotify.player.getCurrentState();
+          if (ps && ps.paused) {
+            await state.spotify.player.seek(state.clipStartSec * 1000).catch(() => {});
+          }
+        }
         await state.spotify.player.togglePlay().catch(() => {});
       }
       return;
     }
     if (state.audio.paused) {
+      if (state.clipLimitSeconds > 0) {
+        state.audio.currentTime = state.clipStartSec;
+      }
       state.audio.play().catch(() => {});
     } else {
       state.audio.pause();
@@ -1079,12 +1201,12 @@
   el.btnReplay.addEventListener("click", async () => {
     if (state.source === "spotify") {
       if (state.spotify.player) {
-        await state.spotify.player.seek(0).catch(() => {});
+        await state.spotify.player.seek(state.clipStartSec * 1000).catch(() => {});
         await state.spotify.player.resume().catch(() => {});
       }
       return;
     }
-    state.audio.currentTime = 0;
+    state.audio.currentTime = state.clipStartSec;
     state.audio.play().catch(() => {});
   });
 
@@ -1205,7 +1327,7 @@
     }
   });
 
-  el.btnSkip.addEventListener("click", handleSkip);
+  el.btnSkip.addEventListener("click", () => handleSkip(false));
   el.btnQuit.addEventListener("click", showSummary);
   el.btnPlayAgain.addEventListener("click", startQuiz);
   el.btnBackSetup.addEventListener("click", () => showScreen("setup"));

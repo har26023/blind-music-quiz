@@ -252,6 +252,14 @@ body {
   gap: 4px;
 }
 
+.segmented-sub {
+  margin-top: 8px;
+}
+
+.stat-value.urgent {
+  color: #f06e60;
+}
+
 .seg-btn {
   flex: 1;
   background: transparent;
