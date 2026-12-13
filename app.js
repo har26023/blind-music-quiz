@@ -586,28 +586,41 @@
     return null;
   }
 
+  function getEffectiveClipLimit() {
+    if (state.clipLimitSeconds > 0) return state.clipLimitSeconds;
+    if (state.timerSeconds > 0) return state.timerSeconds;
+    return 0;
+  }
+
   function startSpotifyProgressPoller() {
     stopSpotifyProgressPoller();
+    const clipLimit = getEffectiveClipLimit();
     const intervalMs = state.clipLimitSeconds > 0 ? 100 : 300;
     state.spotify.pollTimer = setInterval(async () => {
       if (!state.spotify.player || state.source !== "spotify") return;
       const ps = await state.spotify.player.getCurrentState();
       if (!ps) return;
-      const dur = (ps.duration || 30000) / 1000;
+      const fullDur = (ps.duration || 30000) / 1000;
       const cur = (ps.position || 0) / 1000;
       if (
-        state.clipLimitSeconds > 0 &&
+        clipLimit > 0 &&
+        !state.answered &&
         !ps.paused &&
-        cur >= state.clipStartSec + state.clipLimitSeconds
+        cur >= state.clipStartSec + clipLimit
       ) {
         await state.spotify.player.pause().catch(() => {});
         await state.spotify.player.seek(state.clipStartSec * 1000).catch(() => {});
-        el.audioStatus.textContent = "1-second snippet played — name that tune!";
+        el.audioStatus.textContent =
+          clipLimit === 1
+            ? "1-second snippet played — name that tune!"
+            : `${clipLimit}-second clip finished — submit your guess!`;
         return;
       }
-      el.timeTotal.textContent = formatTime(dur);
-      el.timeCurrent.textContent = formatTime(cur);
-      el.progressFill.style.width = `${Math.min(100, (cur / dur) * 100)}%`;
+      const displayDur = clipLimit > 0 && !state.answered ? clipLimit : fullDur;
+      const displayCur = clipLimit > 0 && !state.answered ? Math.max(0, cur - state.clipStartSec) : cur;
+      el.timeTotal.textContent = formatTime(displayDur);
+      el.timeCurrent.textContent = formatTime(displayCur);
+      el.progressFill.style.width = `${Math.min(100, (displayCur / displayDur) * 100)}%`;
     }, intervalMs);
   }
 
@@ -1050,30 +1063,40 @@
   });
 
   state.audio.addEventListener("loadedmetadata", () => {
-    el.timeTotal.textContent = formatTime(state.audio.duration || 30);
+    const clipLimit = getEffectiveClipLimit();
+    el.timeTotal.textContent = formatTime(clipLimit > 0 ? clipLimit : state.audio.duration || 30);
     if (state.randomStart && !state.hasAppliedRandomOffset && state.audio.duration > 18) {
       state.hasAppliedRandomOffset = true;
-      const offset = Math.floor(secureRandFloat() * 14) + 2;
+      const maxOffset = clipLimit > 0 ? Math.max(1, Math.floor((state.audio.duration || 30) - clipLimit)) : 14;
+      const offset = Math.floor(secureRandFloat() * Math.min(14, maxOffset)) + (maxOffset > 2 ? 2 : 0);
       state.clipStartSec = offset;
       state.audio.currentTime = offset;
     }
   });
 
   state.audio.addEventListener("timeupdate", () => {
-    const dur = state.audio.duration || 30;
+    const fullDur = state.audio.duration || 30;
     const cur = state.audio.currentTime || 0;
+    const clipLimit = getEffectiveClipLimit();
     if (
-      state.clipLimitSeconds > 0 &&
+      clipLimit > 0 &&
+      !state.answered &&
       !state.audio.paused &&
-      cur >= state.clipStartSec + state.clipLimitSeconds
+      cur >= state.clipStartSec + clipLimit
     ) {
       state.audio.pause();
       state.audio.currentTime = state.clipStartSec;
-      el.audioStatus.textContent = "1-second snippet played — name that tune!";
+      el.audioStatus.textContent =
+        clipLimit === 1
+          ? "1-second snippet played — name that tune!"
+          : `${clipLimit}-second clip finished — submit your guess!`;
       return;
     }
-    el.timeCurrent.textContent = formatTime(cur);
-    el.progressFill.style.width = `${Math.min(100, (cur / dur) * 100)}%`;
+    const displayDur = clipLimit > 0 && !state.answered ? clipLimit : fullDur;
+    const displayCur = clipLimit > 0 && !state.answered ? Math.max(0, cur - state.clipStartSec) : cur;
+    el.timeTotal.textContent = formatTime(displayDur);
+    el.timeCurrent.textContent = formatTime(displayCur);
+    el.progressFill.style.width = `${Math.min(100, (displayCur / displayDur) * 100)}%`;
   });
 
   state.audio.addEventListener("error", async () => {
@@ -1178,7 +1201,7 @@
     }
     if (state.source === "spotify") {
       if (state.spotify.player) {
-        if (state.clipLimitSeconds > 0) {
+        if (getEffectiveClipLimit() > 0) {
           const ps = await state.spotify.player.getCurrentState();
           if (ps && ps.paused) {
             await state.spotify.player.seek(state.clipStartSec * 1000).catch(() => {});
@@ -1189,7 +1212,7 @@
       return;
     }
     if (state.audio.paused) {
-      if (state.clipLimitSeconds > 0) {
+      if (getEffectiveClipLimit() > 0) {
         state.audio.currentTime = state.clipStartSec;
       }
       state.audio.play().catch(() => {});
