@@ -1,5 +1,6 @@
 (() => {
   const LZ_TRACKS = window.LZ_TRACKS || [];
+  const POP_80S_TRACKS = window.POP_80S_TRACKS || [];
   const isExcludedArtist = (artist) => (artist || "").toLowerCase().includes("tom petty");
   let ROCK_90S_TRACKS = (() => {
     try {
@@ -227,14 +228,17 @@
   }
 
   function getCategoryTracks() {
-    return state.category === "rock90s" ? ROCK_90S_TRACKS : LZ_TRACKS;
+    if (state.category === "rock90s") return ROCK_90S_TRACKS;
+    if (state.category === "pop80s") return POP_80S_TRACKS;
+    return LZ_TRACKS;
   }
 
   function getFilteredPool() {
-    if (state.category === "rock90s") {
+    if (state.category !== "lz") {
+      const tracks = getCategoryTracks();
       return state.source === "spotify"
-        ? ROCK_90S_TRACKS.filter((t) => Boolean(t.spotifyUri))
-        : ROCK_90S_TRACKS;
+        ? tracks.filter((t) => Boolean(t.spotifyUri))
+        : tracks;
     }
     return LZ_TRACKS.filter((t) => state.selectedAlbums.has(t.album));
   }
@@ -261,12 +265,18 @@
   }
 
   function updateCategoryUI() {
-    const isRock = state.category === "rock90s";
-    el.lzAlbumsSection.hidden = isRock;
-    el.rock90sSection.hidden = !isRock;
-    el.heroEyebrow.textContent = isRock
-      ? `${getFilteredPool().length} Tracks • 90s & 2000s Rock, Grunge & Alt-Rock`
-      : "81 Studio Tracks • 9 Albums (1969–1982)";
+    const isLz = state.category === "lz";
+    el.lzAlbumsSection.hidden = !isLz;
+    el.rock90sSection.hidden = isLz;
+    if (state.category === "rock90s") {
+      el.heroEyebrow.textContent = `${getFilteredPool().length} Tracks • 90s & 2000s Rock, Grunge & Alt-Rock`;
+      el.rock90sDesc.textContent = "90s & 2000s Rock, Grunge, and Alternative Rock from your Spotify playlist.";
+    } else if (state.category === "pop80s") {
+      el.heroEyebrow.textContent = `${getFilteredPool().length} Tracks • 80's Pop and New Wave`;
+      el.rock90sDesc.textContent = "80's Pop and New Wave classics from your Spotify playlist.";
+    } else {
+      el.heroEyebrow.textContent = "81 Studio Tracks • 9 Albums (1969–1982)";
+    }
   }
 
   function updatePoolInfo() {
@@ -666,7 +676,7 @@
       el.typeHint.textContent = state.fuzzyMatch
         ? "Must submit a typed response to earn points. Close spellings are autocorrected on submit."
         : "Must submit an exact typed response to earn points.";
-      el.artistBrowser.hidden = state.category !== "rock90s";
+      el.artistBrowser.hidden = state.category === "lz";
       el.artistSearchInput.value = "";
       el.artistSearchInput.disabled = false;
       el.artistSongsList.innerHTML = "";
@@ -1141,7 +1151,7 @@
   });
 
   el.artistSearchInput.addEventListener("input", () => {
-    if (state.answered || state.category !== "rock90s") {
+    if (state.answered || state.category === "lz") {
       el.artistSongsList.hidden = true;
       return;
     }
@@ -1151,7 +1161,7 @@
       el.artistSongsList.hidden = true;
       return;
     }
-    const matches = ROCK_90S_TRACKS.filter((t) =>
+    const matches = getCategoryTracks().filter((t) =>
       (t.artist || "").toLowerCase().includes(q)
     );
     const seen = new Set();
